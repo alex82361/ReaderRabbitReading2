@@ -1,5 +1,6 @@
 
 package com.example.readerrabbitreading2.game
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.widget.*
@@ -9,6 +10,7 @@ import com.example.readerrabbitreading2.VideoHelper
 import java.util.Locale
 class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
+    private var sfxPlayer: MediaPlayer? = null
     private lateinit var words: List<String>
     private var target = 0; private var correct = 0; private var score = 0
     override fun onCreate(s: Bundle?) {
@@ -27,16 +29,26 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         if (ttsReady) nextRound()
     }
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) tts?.language = Locale.US
+        if (status == TextToSpeech.SUCCESS) {
+            tts?.language = Locale.US
+            tts?.setSpeechRate(0.9f)
+            tts?.setPitch(1.0f)
+        }
         // Start either way: the visual "Find:" prompt works even without a voice.
         if (!ttsReady) { ttsReady = true; nextRound() }
     }
+    private fun playSfx(resId: Int) {
+        try {
+            sfxPlayer?.release()
+            sfxPlayer = MediaPlayer.create(this, resId)?.also { it.start() }
+        } catch (e: Exception) { /* audio is best-effort; the visual feedback still works */ }
+    }
     private var ttsReady = false
-    override fun onDestroy() { tts?.shutdown(); super.onDestroy() }
+    override fun onDestroy() { sfxPlayer?.release(); tts?.shutdown(); super.onDestroy() }
     private fun nextRound() {
         target = words.indices.random()
         findViewById<TextView>(R.id.prompt).text = "Find: ${words[target]}"
-        tts?.speak(words[target], TextToSpeech.QUEUE_FLUSH, null, "w")
+        tts?.speak("Find ${words[target]}", TextToSpeech.QUEUE_FLUSH, null, "w")
         val choices = words.shuffled().distinct().take(4).toMutableList()
         if (!choices.contains(words[target])) choices[0] = words[target]
         val grid = findViewById<LinearLayout>(R.id.choices); grid.removeAllViews()
@@ -44,9 +56,15 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             val b = Button(this).apply { text = word.replaceFirstChar { it.uppercase() } }
             b.setOnClickListener {
                 if (word == words[target]) { correct++; score += 10
+                    playSfx(R.raw.sfx_correct)
+                    tts?.speak("Correct! ${words[target]}", TextToSpeech.QUEUE_ADD, null, "c")
                     findViewById<TextView>(R.id.status).text = "Correct! $correct / 5"
                     if (correct >= 5) finishLevel() else nextRound()
-                } else findViewById<TextView>(R.id.status).text = "Try again!"
+                } else {
+                    playSfx(R.raw.sfx_wrong)
+                    tts?.speak("Try again", TextToSpeech.QUEUE_FLUSH, null, "x")
+                    findViewById<TextView>(R.id.status).text = "Try again!"
+                }
             }; grid.addView(b)
         }
     }
