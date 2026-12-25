@@ -1,0 +1,14 @@
+*.apk
+!ReaderRabbitReading2-release.apk
+.gradle/
+build/
+app/build/
+.kotlin/
+local.properties
+key.properties
+release-keystore.jks
+*.jks
+*.keystore
+.idea/
+*.iml
+.DS_Store

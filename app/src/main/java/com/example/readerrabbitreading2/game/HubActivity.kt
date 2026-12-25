@@ -1,0 +1,30 @@
+package com.example.readerrabbitreading2.game
+import android.content.Intent
+import android.os.Bundle
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import com.example.readerrabbitreading2.R
+import com.example.readerrabbitreading2.VideoHelper
+/** Original: MainMenu (mainmenu.smk) + LevelsSet / ScoreKeeper. */
+class HubActivity : AppCompatActivity() {
+    override fun onCreate(s: Bundle?) {
+        super.onCreate(s); setContentView(R.layout.activity_hub)
+        VideoHelper.playRaw(findViewById<VideoView>(R.id.video), R.raw.mainmenu, loop = true)
+        fun open(code: String) = startActivity(Intent(this, PlayActivity::class.java).putExtra("CODE", code))
+        findViewById<Button>(R.id.btn_wm).setOnClickListener { open("WM") }
+        findViewById<Button>(R.id.btn_mp).setOnClickListener { open("MP") }
+        findViewById<Button>(R.id.btn_vp).setOnClickListener { open("VP") }
+        findViewById<Button>(R.id.btn_ad).setOnClickListener { open("AD") }
+        findViewById<Button>(R.id.btn_demos).setOnClickListener {
+            startActivity(Intent(this, DemoActivity::class.java)) }
+        findViewById<Button>(R.id.btn_exit).setOnClickListener {
+            VideoHelper.playRaw(findViewById<VideoView>(R.id.video), R.raw.mmexit) { finish() } }
+        val prefs = getSharedPreferences("score", MODE_PRIVATE)
+        updateScore()
+    }
+    override fun onResume() { super.onResume(); updateScore() }
+    private fun updateScore() {
+        val prefs = getSharedPreferences("score", MODE_PRIVATE)
+        findViewById<TextView>(R.id.score).text = "Score: ${prefs.getInt("score", 0)}  Level: ${prefs.getInt("level", 1)}"
+    }
+}

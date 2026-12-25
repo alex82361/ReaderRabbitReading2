@@ -1,0 +1,60 @@
+
+package com.example.readerrabbitreading2.game
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import com.example.readerrabbitreading2.R
+import com.example.readerrabbitreading2.VideoHelper
+import java.util.Locale
+class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+    private var tts: TextToSpeech? = null
+    private lateinit var words: List<String>
+    private var target = 0; private var correct = 0; private var score = 0
+    override fun onCreate(s: Bundle?) {
+        super.onCreate(s); setContentView(R.layout.activity_play)
+        val code = intent.getStringExtra("CODE") ?: "WM"
+        val level = getSharedPreferences("score", MODE_PRIVATE).getInt("level", 1)
+        words = when (code) {
+            "AD" -> listOf("dog", "goose", "mole", "skunk", "cat", "gopher")
+            "VP" -> listOf("fish", "net", "water", "boat", "wave", "shell")
+            "MP" -> listOf("apple", "carrot", "corn", "pumpkin", "patch", "bean")
+            else -> listOf("gem", "ruby", "gold", "mine", "lamp", "cart")
+        }
+        findViewById<TextView>(R.id.title).text = "$code - Level $level"
+        tts = TextToSpeech(this, this)
+        // Start only after TTS is ready so the first prompt is actually spoken.
+        if (ttsReady) nextRound()
+    }
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) tts?.language = Locale.US
+        // Start either way: the visual "Find:" prompt works even without a voice.
+        if (!ttsReady) { ttsReady = true; nextRound() }
+    }
+    private var ttsReady = false
+    override fun onDestroy() { tts?.shutdown(); super.onDestroy() }
+    private fun nextRound() {
+        target = words.indices.random()
+        findViewById<TextView>(R.id.prompt).text = "Find: ${words[target]}"
+        tts?.speak(words[target], TextToSpeech.QUEUE_FLUSH, null, "w")
+        val choices = words.shuffled().distinct().take(4).toMutableList()
+        if (!choices.contains(words[target])) choices[0] = words[target]
+        val grid = findViewById<LinearLayout>(R.id.choices); grid.removeAllViews()
+        choices.shuffled().forEach { word ->
+            val b = Button(this).apply { text = word.replaceFirstChar { it.uppercase() } }
+            b.setOnClickListener {
+                if (word == words[target]) { correct++; score += 10
+                    findViewById<TextView>(R.id.status).text = "Correct! $correct / 5"
+                    if (correct >= 5) finishLevel() else nextRound()
+                } else findViewById<TextView>(R.id.status).text = "Try again!"
+            }; grid.addView(b)
+        }
+    }
+    private fun finishLevel() {
+        val prefs = getSharedPreferences("score", MODE_PRIVATE)
+        prefs.edit().putInt("score", prefs.getInt("score", 0) + score)
+            .putInt("level", minOf(4, prefs.getInt("level", 1) + 1)).apply()
+        val vv = findViewById<VideoView>(R.id.video)
+        VideoHelper.playRaw(vv, VideoHelper.raw("lvltr${minOf(4, prefs.getInt("level", 1))}")) { finish() }
+    }
+}

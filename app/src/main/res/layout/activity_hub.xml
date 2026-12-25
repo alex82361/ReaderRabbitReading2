@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <VideoView
+        android:id="@+id/video"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="200dp"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Reader Rabbit Reading 2"
+            android:textSize="28sp"
+            android:textColor="#FFFFFF"
+            android:gravity="center"
+            android:background="#88000000"
+            android:padding="8dp" />
+
+        <TextView
+            android:id="@+id/score"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="#FFFFFF"
+            android:gravity="center"
+            android:padding="6dp" />
+
+        <Button
+            android:id="@+id/btn_wm"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="WordMine (WM)" />
+
+        <Button
+            android:id="@+id/btn_mp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="MatchPatch (MP)" />
+
+        <Button
+            android:id="@+id/btn_vp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Fish / VP" />
+
+        <Button
+            android:id="@+id/btn_ad"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Animals (AD)" />
+
+        <Button
+            android:id="@+id/btn_demos"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Watch Demos" />
+
+        <Button
+            android:id="@+id/btn_exit"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Exit" />
+    </LinearLayout>
+</RelativeLayout>
