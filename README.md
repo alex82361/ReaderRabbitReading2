@@ -7,7 +7,7 @@ CD-ROM, `RRR2CD.iso`, 198,514,688 bytes).
 
 - **Signed release APK:** [`ReaderRabbitReading2-release.apk`](ReaderRabbitReading2-release.apk)
   (19 MB, APK Signature Scheme v2, sha256
-  `6c0213e8c3d51049bf275970f2fc62d003f58cb726741947bd90c38e524e3b37`)
+  `8194b38205c2e513fe8305ee71d9e25eccc872ab9a41ad04b0ae1a7df58b76d8`)
 - Install by copying it to a device (minSdk 26 / Android 8.0+) and opening it.
 
 ## What it is

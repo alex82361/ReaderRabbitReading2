@@ -34,8 +34,12 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         findViewById<TextView>(R.id.title).text = "$gameName ($code) - Level $level"
         tts = TextToSpeech(this, this)
-        // Start only after TTS is ready so the first prompt is actually spoken.
-        if (ttsReady) nextRound()
+        // Play the game's intro video (with audio) first; rounds start when it finishes.
+        val vv = findViewById<VideoView>(R.id.video)
+        vv.setOnErrorListener { _, _, _ -> videoDone = true; maybeStart(); true }
+        VideoHelper.playRaw(vv, VideoHelper.raw("${code.lowercase()}trans")) {
+            videoDone = true; maybeStart()
+        }
     }
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
@@ -44,7 +48,10 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             tts?.setPitch(1.0f)
         }
         // Start either way: the visual "Find:" prompt works even without a voice.
-        if (!ttsReady) { ttsReady = true; nextRound() }
+        ttsReady = true; maybeStart()
+    }
+    private fun maybeStart() {
+        if (videoDone && ttsReady && !gameStarted) { gameStarted = true; nextRound() }
     }
     private fun playSfx(resId: Int) {
         try {
@@ -53,6 +60,8 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         } catch (e: Exception) { /* audio is best-effort; the visual feedback still works */ }
     }
     private var ttsReady = false
+    private var videoDone = false
+    private var gameStarted = false
     private var introSpoken = false
     private lateinit var gameName: String
     private lateinit var instructions: String
