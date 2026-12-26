@@ -16,6 +16,15 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s); setContentView(R.layout.activity_play)
         val code = intent.getStringExtra("CODE") ?: "WM"
+        gameName = when (code) {
+            "AD" -> "Animals"; "VP" -> "Fish"; "MP" -> "Match Patch"; else -> "WordMine"
+        }
+        instructions = when (code) {
+            "AD" -> "Tap the animal you hear named. Get five right to finish the level."
+            "VP" -> "Tap the word that matches the fish story. Get five right to finish the level."
+            "MP" -> "Match the patch word you hear. Tap the right one. Get five right to finish the level."
+            else -> "Find the treasure word in the mine. Tap the word you hear. Get five right to finish the level."
+        }
         val level = getSharedPreferences("score", MODE_PRIVATE).getInt("level", 1)
         words = when (code) {
             "AD" -> listOf("dog", "goose", "mole", "skunk", "cat", "gopher")
@@ -23,7 +32,7 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             "MP" -> listOf("apple", "carrot", "corn", "pumpkin", "patch", "bean")
             else -> listOf("gem", "ruby", "gold", "mine", "lamp", "cart")
         }
-        findViewById<TextView>(R.id.title).text = "$code - Level $level"
+        findViewById<TextView>(R.id.title).text = "$gameName ($code) - Level $level"
         tts = TextToSpeech(this, this)
         // Start only after TTS is ready so the first prompt is actually spoken.
         if (ttsReady) nextRound()
@@ -44,11 +53,20 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         } catch (e: Exception) { /* audio is best-effort; the visual feedback still works */ }
     }
     private var ttsReady = false
+    private var introSpoken = false
+    private lateinit var gameName: String
+    private lateinit var instructions: String
     override fun onDestroy() { sfxPlayer?.release(); tts?.shutdown(); super.onDestroy() }
     private fun nextRound() {
         target = words.indices.random()
         findViewById<TextView>(R.id.prompt).text = "Find: ${words[target]}"
-        tts?.speak("Find ${words[target]}", TextToSpeech.QUEUE_FLUSH, null, "w")
+        if (!introSpoken) {
+            introSpoken = true
+            tts?.speak("$gameName. $instructions Find the ${words[target]}!",
+                TextToSpeech.QUEUE_FLUSH, null, "intro")
+        } else {
+            tts?.speak("Find the ${words[target]}!", TextToSpeech.QUEUE_FLUSH, null, "w")
+        }
         val choices = words.shuffled().distinct().take(4).toMutableList()
         if (!choices.contains(words[target])) choices[0] = words[target]
         val grid = findViewById<LinearLayout>(R.id.choices); grid.removeAllViews()
