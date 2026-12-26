@@ -99,7 +99,12 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val prefs = getSharedPreferences("score", MODE_PRIVATE)
         prefs.edit().putInt("score", prefs.getInt("score", 0) + score)
             .putInt("level", minOf(4, prefs.getInt("level", 1) + 1)).apply()
+        findViewById<LinearLayout>(R.id.choices).removeAllViews()
+        findViewById<TextView>(R.id.prompt).text = "Level complete!"
+        findViewById<TextView>(R.id.status).text = "Level complete! 5 / 5"
+        tts?.speak("Level complete!", TextToSpeech.QUEUE_FLUSH, null, "done")
         val vv = findViewById<VideoView>(R.id.video)
+        vv.setOnErrorListener { _, _, _ -> finish(); true }
         VideoHelper.playRaw(vv, VideoHelper.raw("lvltr${minOf(4, prefs.getInt("level", 1))}")) { finish() }
     }
 }
