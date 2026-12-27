@@ -3,6 +3,13 @@
 Android port of **Reader Rabbit's Reading 2** (originally a Win/Mac hybrid
 CD-ROM, `RRR2CD.iso`, 198,514,688 bytes).
 
+> **Latest fix branch:** `fix/animations-audio-video` — animation/audio/video
+> flows fixed and verified end-to-end on an emulator (see
+> [`docs/VERIFICATION.md`](docs/VERIFICATION.md) for the test log, and
+> `git log` on that branch for the change list). Highlights: "Correct!"
+> speech no longer flushed, level-4 completion plays the `closing` movie,
+> menu video pauses when a game is in front, opening tap-to-skip works.
+
 ## Download
 
 - **Signed release APK:** [`ReaderRabbitReading2-release.apk`](ReaderRabbitReading2-release.apk)
