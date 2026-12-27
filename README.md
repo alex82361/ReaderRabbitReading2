@@ -13,8 +13,15 @@ CD-ROM, `RRR2CD.iso`, 198,514,688 bytes).
 ## Download
 
 - **Signed release APK:** [`ReaderRabbitReading2-release.apk`](ReaderRabbitReading2-release.apk)
-  (19 MB, APK Signature Scheme v2, sha256
-  `b20a25a006aa569086cbb89dffef9c6995a35762c360fb2c8230e250166bb162`)
+  (28 MB, versionCode 2 / `2.03-port`, APK Signature Scheme v2, sha256
+  `101f8284de00bbb965b0b8f73ca6543d059afc9d8a89e03b18d07a62f90727da`;
+  signer `CN=Reader Rabbit Reading 2`, cert SHA-256
+  `3f5a048d628ac1af95f9e35c0ba58b0300fc07de6e819024e5c60ed4f4bbf3ba`).
+  Built 2026-12-27 from `fix/animations-audio-video` (commit `c67166d` +
+  versionCode bump) and smoke-tested on an emulator (opening → hub, no
+  crashes). ⚠️ This build uses a **new signing key** — the previous
+  keystore was lost — so if you installed an earlier build, uninstall it
+  first before installing this one (Android rejects signature changes).
 - Install by copying it to a device (minSdk 26 / Android 8.0+) and opening it.
 
 ## What it is

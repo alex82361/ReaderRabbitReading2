@@ -24,7 +24,7 @@ android {
         applicationId = "com.example.readerrabbitreading2"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = 2
         versionName = "2.03-port"
     }
     buildTypes { release { isMinifyEnabled = false; signingConfig = if (signingConfigs.names.contains("release")) signingConfigs.getByName("release") else null } }
