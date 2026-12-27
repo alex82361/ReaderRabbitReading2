@@ -6,7 +6,7 @@ plugins {
 }
 android {
     namespace = "com.example.readerrabbitreading2"
-    compileSdk = 37
+    compileSdk = 36
     val kp = Properties()
     val keyPropsFile = rootProject.file("key.properties")
     if (keyPropsFile.exists()) kp.load(keyPropsFile.inputStream())
@@ -23,7 +23,7 @@ android {
     defaultConfig {
         applicationId = "com.example.readerrabbitreading2"
         minSdk = 26
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 1
         versionName = "2.03-port"
     }

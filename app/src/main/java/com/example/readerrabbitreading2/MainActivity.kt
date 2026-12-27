@@ -6,11 +6,20 @@ import androidx.appcompat.app.AppCompatActivity
 import com.example.readerrabbitreading2.game.HubActivity
 /** Original: Opening (opening.smk). Tap / video end -> MainMenu. */
 class MainActivity : AppCompatActivity() {
+    private var hubStarted = false
     override fun onCreate(s: Bundle?) {
         super.onCreate(s); setContentView(R.layout.activity_main)
         val vv = findViewById<VideoView>(R.id.video)
         VideoHelper.playRaw(vv, R.raw.opening) { goHub() }
         vv.setOnClickListener { goHub() }
     }
-    private fun goHub() { startActivity(Intent(this, HubActivity::class.java)); finish() }
+    override fun onPause() {
+        VideoHelper.pause(findViewById<VideoView>(R.id.video))
+        super.onPause()
+    }
+    private fun goHub() {
+        // Tap and video-completion can both fire; launch the hub only once.
+        if (hubStarted) return; hubStarted = true
+        startActivity(Intent(this, HubActivity::class.java)); finish()
+    }
 }

@@ -22,6 +22,14 @@ class DemoActivity : AppCompatActivity() {
             }
         }
     }
+    override fun onPause() {
+        VideoHelper.pause(findViewById<VideoView>(R.id.video))
+        super.onPause()
+    }
+    override fun onResume() {
+        super.onResume()
+        VideoHelper.resume(findViewById<VideoView>(R.id.video))
+    }
     private fun playNext(vv: VideoView) {
         if (queue.isEmpty()) { finish(); return }
         VideoHelper.playRaw(vv, queue.removeAt(0)) { playNext(vv) }

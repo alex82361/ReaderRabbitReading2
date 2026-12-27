@@ -22,7 +22,17 @@ class HubActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("score", MODE_PRIVATE)
         updateScore()
     }
-    override fun onResume() { super.onResume(); updateScore() }
+    override fun onResume() {
+        super.onResume()
+        // Resume the looping menu video after returning from a game/demo.
+        VideoHelper.resume(findViewById<VideoView>(R.id.video))
+        updateScore()
+    }
+    override fun onPause() {
+        // Stop menu video/audio while a game or demo is in front.
+        VideoHelper.pause(findViewById<VideoView>(R.id.video))
+        super.onPause()
+    }
     private fun updateScore() {
         val prefs = getSharedPreferences("score", MODE_PRIVATE)
         findViewById<TextView>(R.id.score).text = "Score: ${prefs.getInt("score", 0)}  Level: ${prefs.getInt("level", 1)}"

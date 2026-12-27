@@ -2,6 +2,8 @@
 package com.example.readerrabbitreading2.game
 import android.media.MediaPlayer
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
@@ -86,7 +88,14 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                     playSfx(R.raw.sfx_correct)
                     tts?.speak("Correct! ${words[target]}", TextToSpeech.QUEUE_ADD, null, "c")
                     findViewById<TextView>(R.id.status).text = "Correct! $correct / 5"
-                    if (correct >= 5) finishLevel() else nextRound()
+                    // Delay the next round / finish so the queued "Correct!" is not
+                    // wiped out by the QUEUE_FLUSH in nextRound()/finishLevel().
+                    // Lock the grid meanwhile so a double-tap cannot double-count.
+                    grid.isEnabled = false
+                    for (i in 0 until grid.childCount) grid.getChildAt(i).isEnabled = false
+                    Handler(Looper.getMainLooper()).postDelayed({
+                        if (correct >= 5) finishLevel() else nextRound()
+                    }, 1100)
                 } else {
                     playSfx(R.raw.sfx_wrong)
                     tts?.speak("Try again", TextToSpeech.QUEUE_FLUSH, null, "x")
@@ -97,14 +106,28 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
     private fun finishLevel() {
         val prefs = getSharedPreferences("score", MODE_PRIVATE)
+        val completedLevel = prefs.getInt("level", 1)
         prefs.edit().putInt("score", prefs.getInt("score", 0) + score)
-            .putInt("level", minOf(4, prefs.getInt("level", 1) + 1)).apply()
+            .putInt("level", minOf(4, completedLevel + 1)).apply()
         findViewById<LinearLayout>(R.id.choices).removeAllViews()
         findViewById<TextView>(R.id.prompt).text = "Level complete!"
         findViewById<TextView>(R.id.status).text = "Level complete! 5 / 5"
         tts?.speak("Level complete!", TextToSpeech.QUEUE_FLUSH, null, "done")
         val vv = findViewById<VideoView>(R.id.video)
         vv.setOnErrorListener { _, _, _ -> finish(); true }
-        VideoHelper.playRaw(vv, VideoHelper.raw("lvltr${minOf(4, prefs.getInt("level", 1))}")) { finish() }
+        // Final level (4) plays the closing credits; earlier levels play their
+        // own level-transition video (lvltr1..3), then back to the hub.
+        val video = if (completedLevel >= 4) VideoHelper.raw("closing")
+                    else VideoHelper.raw("lvltr$completedLevel")
+        VideoHelper.playRaw(vv, video) { finish() }
+    }
+    override fun onPause() {
+        // Pause the intro video so its audio does not play under another screen.
+        if (!gameStarted) VideoHelper.pause(findViewById<VideoView>(R.id.video))
+        super.onPause()
+    }
+    override fun onResume() {
+        super.onResume()
+        if (!gameStarted) VideoHelper.resume(findViewById<VideoView>(R.id.video))
     }
 }
