@@ -39,6 +39,13 @@
             android:gravity="center"
             android:padding="8dp" />
 
+        <Button
+            android:id="@+id/replay"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="🔊 Hear it again"
+            android:visibility="gone" />
+
         <GridLayout
             android:id="@+id/choices"
             android:layout_width="match_parent"

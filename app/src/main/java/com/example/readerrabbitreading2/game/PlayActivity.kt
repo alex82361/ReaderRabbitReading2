@@ -1,5 +1,6 @@
 
 package com.example.readerrabbitreading2.game
+import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.media.MediaPlayer
@@ -7,6 +8,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.util.Log
 import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.*
@@ -37,6 +39,12 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var firstWord: String? = null
     private var matchedPairs = 0
     private var busy = false
+    private var currentAudio: (() -> Unit)? = null
+    private var videoPlaying = false
+    private fun levelKey() = "level_$code"
+    private fun loadLevel() = getSharedPreferences("score", MODE_PRIVATE).getInt(levelKey(), 1)
+    private fun saveLevel(v: Int) = getSharedPreferences("score", MODE_PRIVATE)
+        .edit().putInt(levelKey(), v).apply()
 
     // word -> WM speech id, built from every WM entry prompt/target/pool word
     private val wmWordId: Map<String, Int> by lazy {
@@ -51,7 +59,7 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s); setContentView(R.layout.activity_play)
         code = intent.getStringExtra("CODE") ?: "WM"
-        level = getSharedPreferences("score", MODE_PRIVATE).getInt("level", 1)
+        level = loadLevel()
         findViewById<TextView>(R.id.title).text =
             "${gameName()} ($code) - Level $level"
         // Poster frame from the game's original transition video as backdrop.
@@ -62,9 +70,12 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<ImageView>(R.id.poster).setImageResource(posterRes)
         tts = TextToSpeech(this, this)
         val vv = findViewById<VideoView>(R.id.video)
-        vv.setOnErrorListener { _, _, _ -> videoDone = true; maybeStart(); true }
+        vv.setOnErrorListener { _, _, _ -> videoDone = true; videoPlaying = false; maybeStart(); true }
+        videoPlaying = true
         VideoHelper.playRaw(vv, VideoHelper.raw("${code.lowercase()}trans")) {
-            videoDone = true; maybeStart()
+            videoDone = true; videoPlaying = false
+            vv.visibility = View.GONE
+            maybeStart()
         }
     }
 
@@ -100,14 +111,18 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         val file = map[id]
         if (file != null) {
-            val resId = runCatching { R.raw::class.java.getField(file).getInt(null) }.getOrNull()
-            if (resId != null) {
+            val name = file.substringBeforeLast('.')
+            val resId = resources.getIdentifier(name, "raw", packageName)
+            if (resId != 0) {
                 try {
                     audioPlayer?.release()
-                    audioPlayer = MediaPlayer.create(this, resId)?.also { it.start() }
+                    audioPlayer = MediaPlayer.create(this, resId)?.also {
+                        Log.d("RRR2", "playing original $file")
+                        it.start()
+                    }
                     return
-                } catch (e: Exception) { /* fall through to TTS */ }
-            }
+                } catch (e: Exception) { Log.w("RRR2", "audio failed $file", e) }
+            } else Log.w("RRR2", "no raw resource for $name")
         }
         speak(fallbackText)
     }
@@ -139,23 +154,27 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 var choices = endings.shuffled().take(3).toMutableList()
                 if (choices.any { it.second == pick.second }) choices = endings.filter { it.second != pick.second }.shuffled().take(3).toMutableList()
                 choices.add(pick); choices.shuffle()
-                showPrompt("Tap: $word", choices.map { it.second to (onset + it.second) },
+                showPrompt("🔊 Listen!", choices.map { it.second to (onset + it.second) },
                     correctText = word, audio = { speak(word) }) { _, _ -> }
             }
             3 -> { // word families: speak one word from the family, tap it
                 val (onset, words) = Rrr2Data.families.entries.shuffled().first()
                 val pick = words.shuffled().first()
                 val choices = (words.shuffled().take(3).toMutableList()).also { if (!it.contains(pick)) it.add(pick) }.shuffled()
-                showPrompt("Tap: $pick", choices.map { it to it }, correctText = pick,
+                showPrompt("🔊 Listen!", choices.map { it to it }, correctText = pick,
                     audio = { wmWordId[pick]?.let { speakAudio("wm", it, pick) } ?: speak(pick) }) { _, _ -> }
             }
-            else -> { // level 1 and 4: WMDB drills (level 4 uses the reverse set)
-                val entries = Rrr2Data.wmEntries.filter { it.level == if (level >= 4) 0 else 1 }
-                val e = entries.shuffled().first()
-                val distractors = e.pool.filter { it.second != e.targetWord }.shuffled().take(3).toMutableList()
-                distractors.add(e.target to e.targetWord); distractors.shuffle()
-                showPrompt("Find: ${e.promptWord}", distractors.map { it.second to it.second },
-                    correctText = e.targetWord, audio = { speakAudio("wm", e.prompt, e.promptWord) }) { _, _ -> }
+            else -> { // drills; level 4 is the reverse direction (speak target, expect prompt)
+                val e = Rrr2Data.wmEntries.shuffled().first()
+                val reverse = level >= 4
+                val givenId = if (reverse) e.target else e.prompt
+                val givenWord = if (reverse) e.targetWord else e.promptWord
+                val wantId = if (reverse) e.prompt else e.target
+                val wantWord = if (reverse) e.promptWord else e.targetWord
+                val distractors = e.pool.filter { it.second != wantWord }.shuffled().take(3).toMutableList()
+                distractors.add(wantId to wantWord); distractors.shuffle()
+                showPrompt("Find the partner of: $givenWord", distractors.map { it.second to it.second },
+                    correctText = wantWord, audio = { speakAudio("wm", givenId, givenWord) }) { _, _ -> }
             }
         }
     }
@@ -167,7 +186,7 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         var choices = page.shuffled().take(3).toMutableList()
         if (choices.any { it.word == pick.word }) choices = page.filter { it.word != pick.word }.shuffled().take(3).toMutableList()
         choices.add(pick); choices.shuffle()
-        showPrompt("Tap: ${pick.word}", choices.map { it.word to it.word }, correctText = pick.word,
+        showPrompt("🔊 Listen!", choices.map { it.word to it.word }, correctText = pick.word,
             audio = { speakAudio("vp", pick.id, pick.word) }) { _, _ -> }
     }
     private fun vpPageStart(): Int = ((roundNo - 1) % (Rrr2Data.vpWords.size / 20 + 1)) * 20
@@ -180,7 +199,7 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         var choices = pool.shuffled().take(3).toMutableList()
         if (choices.any { it.name == pick.name }) choices = pool.filter { it.name != pick.name }.shuffled().take(3).toMutableList()
         choices.add(pick); choices.shuffle()
-        showPrompt("Tap: ${pick.name}", choices.map { it.name to it.name }, correctText = pick.name,
+        showPrompt("🔊 Listen!", choices.map { it.name to it.name }, correctText = pick.name,
             audio = { speakAudio("ad", pick.id, pick.name) }) { _, _ -> }
     }
 
@@ -188,6 +207,11 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                            correctText: String, audio: () -> Unit, unused: (String, String) -> Unit) {
         findViewById<TextView>(R.id.prompt).text = label
         findViewById<TextView>(R.id.status).text = "Correct: $correct / 5"
+        currentAudio = audio
+        findViewById<Button>(R.id.replay).apply {
+            visibility = View.VISIBLE
+            setOnClickListener { if (!busy) currentAudio?.invoke() }
+        }
         audio()
         val grid = findViewById<GridLayout>(R.id.choices); grid.removeAllViews()
         options.forEach { (display, value) ->
@@ -217,18 +241,21 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun startMemoryGame() {
-        val words = Rrr2Data.wmEntries.flatMap { listOf(it.promptWord, it.targetWord) }.distinct().shuffled().take(4)
+        val pairCount = when (level) { 1 -> 4; 2 -> 5; 3 -> 6; else -> 8 }
+        val words = Rrr2Data.wmEntries.flatMap { listOf(it.promptWord, it.targetWord) }.distinct().shuffled().take(pairCount)
         val cards = (words + words).shuffled()
         val grid = findViewById<GridLayout>(R.id.choices); grid.removeAllViews()
-        grid.rowCount = 2; grid.columnCount = 4
+        grid.rowCount = (words.size + 3) / 4; grid.columnCount = 4
         findViewById<TextView>(R.id.prompt).text = "Match the word pairs!"
         findViewById<TextView>(R.id.status).text = "Pairs: 0 / ${words.size}"
+        findViewById<Button>(R.id.replay).visibility = View.GONE
         cards.forEach { word ->
             val b = Button(this).apply {
                 text = "?"
                 setOnClickListener {
                     if (text != "?" || busy) return@setOnClickListener
-                    text = word.replaceFirstChar { it.uppercase() }
+                    busy = true
+                    flip(this) { text = word.replaceFirstChar { it.uppercase() } }
                     wmWordId[word]?.let { speakAudio("wm", it, word) } ?: speak(word)
                     if (firstFlip == null) { firstFlip = this; firstWord = word }
                     else if (this != firstFlip) {
@@ -243,7 +270,8 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         } else {
                             busy = true
                             Handler(Looper.getMainLooper()).postDelayed({
-                                f.text = "?"; this.text = "?"; busy = false
+                                flip(f) { f.text = "?" }; flip(this) { text = "?" }
+                                busy = false
                                 firstFlip = null; firstWord = null
                             }, 900)
                         }
@@ -254,6 +282,18 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    /** Card flip: shrink X, swap face at midpoint, grow back. */
+    private fun flip(v: View, onMid: () -> Unit) {
+        val shrink = ObjectAnimator.ofFloat(v, View.SCALE_X, 1f, 0f).apply { duration = 140 }
+        val grow = ObjectAnimator.ofFloat(v, View.SCALE_X, 0f, 1f).apply { duration = 140 }
+        shrink.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(a: android.animation.Animator) {
+                onMid(); grow.start()
+                Handler(Looper.getMainLooper()).postDelayed({ busy = false }, 160)
+            }
+        })
+        shrink.start()
+    }
     private fun pop(v: View) {
         val a = ObjectAnimator.ofFloat(v, View.SCALE_X, 1f, 1.15f, 1f)
         a.duration = 250; a.interpolator = AccelerateDecelerateInterpolator(); a.start()
@@ -267,27 +307,30 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun finishLevel() {
+        val completedLevel = level
         val prefs = getSharedPreferences("score", MODE_PRIVATE)
-        val completedLevel = prefs.getInt("level", 1)
-        prefs.edit().putInt("score", prefs.getInt("score", 0) + score)
-            .putInt("level", minOf(4, completedLevel + 1)).apply()
+        prefs.edit().putInt("score", prefs.getInt("score", 0) + score).apply()
+        saveLevel(minOf(4, completedLevel + 1))
         findViewById<GridLayout>(R.id.choices).removeAllViews()
         findViewById<TextView>(R.id.prompt).text = "Level complete!"
         findViewById<TextView>(R.id.status).text = "Level complete! 5 / 5"
         speak("Level complete!")
+        findViewById<Button>(R.id.replay).visibility = View.GONE
         val vv = findViewById<VideoView>(R.id.video)
-        vv.setOnErrorListener { _, _, _ -> finish(); true }
+        vv.visibility = View.VISIBLE
+        vv.setOnErrorListener { _, _, _ -> videoPlaying = false; finish(); true }
         val video = if (completedLevel >= 4) VideoHelper.raw("closing") else VideoHelper.raw("lvltr$completedLevel")
-        VideoHelper.playRaw(vv, video) { finish() }
+        videoPlaying = true
+        VideoHelper.playRaw(vv, video) { videoPlaying = false; finish() }
     }
 
     override fun onPause() {
-        if (!gameStarted) VideoHelper.pause(findViewById<VideoView>(R.id.video))
+        if (videoPlaying) VideoHelper.pause(findViewById<VideoView>(R.id.video))
         super.onPause()
     }
     override fun onResume() {
         super.onResume()
-        if (!gameStarted) VideoHelper.resume(findViewById<VideoView>(R.id.video))
+        if (videoPlaying) VideoHelper.resume(findViewById<VideoView>(R.id.video))
     }
     override fun onDestroy() { audioPlayer?.release(); tts?.shutdown(); super.onDestroy() }
 

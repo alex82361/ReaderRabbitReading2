@@ -35,6 +35,6 @@ class HubActivity : AppCompatActivity() {
     }
     private fun updateScore() {
         val prefs = getSharedPreferences("score", MODE_PRIVATE)
-        findViewById<TextView>(R.id.score).text = "Score: ${prefs.getInt("score", 0)}  Level: ${prefs.getInt("level", 1)}"
+        findViewById<TextView>(R.id.score).text = "Score: ${prefs.getInt("score", 0)}  Levels — WM ${prefs.getInt("level_WM", 1)} · MP ${prefs.getInt("level_MP", 1)} · VP ${prefs.getInt("level_VP", 1)} · AD ${prefs.getInt("level_AD", 1)}"
     }
 }
