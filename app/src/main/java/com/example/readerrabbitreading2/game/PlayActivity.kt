@@ -13,6 +13,7 @@ import android.view.View
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.ui.PlayerView
 import com.example.readerrabbitreading2.R
 import com.example.readerrabbitreading2.VideoHelper
 import java.util.Locale
@@ -69,12 +70,11 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         findViewById<ImageView>(R.id.poster).setImageResource(posterRes)
         tts = TextToSpeech(this, this)
-        val vv = findViewById<VideoView>(R.id.video)
-        vv.setOnErrorListener { _, _, _ -> videoDone = true; videoPlaying = false; maybeStart(); true }
+        val pv = findViewById<PlayerView>(R.id.video)
         videoPlaying = true
-        VideoHelper.playRaw(vv, VideoHelper.raw("${code.lowercase()}trans")) {
+        VideoHelper.playRaw(pv, VideoHelper.raw("${code.lowercase()}trans")) {
             videoDone = true; videoPlaying = false
-            vv.visibility = View.GONE
+            pv.visibility = View.GONE
             maybeStart()
         }
     }
@@ -89,8 +89,11 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun maybeStart() {
         if (videoDone && ttsReady && !gameStarted) {
             gameStarted = true
-            speak("${gameName()}. ${instructions()}")
-            if (code == "MP") startMemoryGame() else nextRound()
+            // Wait for the spoken instructions to finish before showing the
+            // first prompt, so prompt audio never overlaps the instructions.
+            speak("${gameName()}. ${instructions()}") {
+                if (code == "MP") startMemoryGame() else nextRound()
+            }
         }
     }
 
@@ -126,8 +129,17 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         speak(fallbackText)
     }
-    private fun speak(text: String) {
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "prompt")
+    private fun speak(text: String, onDone: (() -> Unit)? = null) {
+        val tts = tts ?: return
+        val params = Bundle().apply { putString(TextToSpeech.Engine.KEY_PARAM_UTTERANCE_ID, "rr") }
+        if (onDone != null) {
+            tts.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) {}
+                override fun onDone(utteranceId: String?) { runOnUiThread { onDone.invoke() } }
+                override fun onError(utteranceId: String?) { runOnUiThread { onDone.invoke() } }
+            })
+        }
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, "rr")
     }
     private fun playSfx(resId: Int) {
         try {
@@ -206,7 +218,8 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun showPrompt(label: String, options: List<Pair<String, String>>,
                            correctText: String, audio: () -> Unit, unused: (String, String) -> Unit) {
         findViewById<TextView>(R.id.prompt).text = label
-        findViewById<TextView>(R.id.status).text = "Correct: $correct / 5"
+        val statusView = findViewById<TextView>(R.id.status)
+        statusView.text = "Correct: $correct / 5"
         currentAudio = audio
         findViewById<Button>(R.id.replay).apply {
             visibility = View.VISIBLE
@@ -224,15 +237,15 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                         pop(this)
                         playSfx(R.raw.sfx_correct)
                         speak("Correct! $correctText")
-                        findViewById<TextView>(R.id.status).text = "Correct! $correct / 5"
+                        statusView.text = "Correct! $correct / 5"
                         Handler(Looper.getMainLooper()).postDelayed({
                             busy = false
                             if (correct >= 5) finishLevel() else nextRound()
-                        }, 1100)
+                        }, 1800)
                     } else {
                         shake(this); playSfx(R.raw.sfx_wrong)
                         speak("Try again")
-                        findViewById<TextView>(R.id.status).text = "Try again!"
+                        statusView.text = "Try again!"
                     }
                 }
             }
@@ -248,6 +261,7 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         grid.rowCount = (words.size + 3) / 4; grid.columnCount = 4
         findViewById<TextView>(R.id.prompt).text = "Match the word pairs!"
         findViewById<TextView>(R.id.status).text = "Pairs: 0 / ${words.size}"
+        val statusView = findViewById<TextView>(R.id.status)
         findViewById<Button>(R.id.replay).visibility = View.GONE
         cards.forEach { word ->
             val b = Button(this).apply {
@@ -264,16 +278,15 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                             matchedPairs++
                             f.isEnabled = false; isEnabled = false
                             playSfx(R.raw.sfx_correct)
-                            findViewById<TextView>(R.id.status).text = "Pairs: $matchedPairs / ${words.size}"
+                            statusView.text = "Pairs: $matchedPairs / ${words.size}"
                             firstFlip = null; firstWord = null
                             if (matchedPairs >= words.size) finishLevel()
                         } else {
                             busy = true
                             Handler(Looper.getMainLooper()).postDelayed({
                                 flip(f) { f.text = "?" }; flip(this) { text = "?" }
-                                busy = false
                                 firstFlip = null; firstWord = null
-                            }, 900)
+                            }, 1200)
                         }
                     }
                 }
@@ -282,14 +295,17 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    /** Card flip: shrink X, swap face at midpoint, grow back. */
+    /** Card flip: shrink X, swap face at midpoint, grow back. Input unlocks
+     *  only once the card is fully back up. */
     private fun flip(v: View, onMid: () -> Unit) {
-        val shrink = ObjectAnimator.ofFloat(v, View.SCALE_X, 1f, 0f).apply { duration = 140 }
-        val grow = ObjectAnimator.ofFloat(v, View.SCALE_X, 0f, 1f).apply { duration = 140 }
+        val shrink = ObjectAnimator.ofFloat(v, View.SCALE_X, 1f, 0f).apply { duration = 160 }
+        val grow = ObjectAnimator.ofFloat(v, View.SCALE_X, 0f, 1f).apply { duration = 160 }
+        grow.addListener(object : android.animation.AnimatorListenerAdapter() {
+            override fun onAnimationEnd(a: android.animation.Animator) { busy = false }
+        })
         shrink.addListener(object : android.animation.AnimatorListenerAdapter() {
             override fun onAnimationEnd(a: android.animation.Animator) {
                 onMid(); grow.start()
-                Handler(Looper.getMainLooper()).postDelayed({ busy = false }, 160)
             }
         })
         shrink.start()
@@ -316,21 +332,20 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         findViewById<TextView>(R.id.status).text = "Level complete! 5 / 5"
         speak("Level complete!")
         findViewById<Button>(R.id.replay).visibility = View.GONE
-        val vv = findViewById<VideoView>(R.id.video)
-        vv.visibility = View.VISIBLE
-        vv.setOnErrorListener { _, _, _ -> videoPlaying = false; finish(); true }
+        val pv = findViewById<PlayerView>(R.id.video)
+        pv.visibility = View.VISIBLE
         val video = if (completedLevel >= 4) VideoHelper.raw("closing") else VideoHelper.raw("lvltr$completedLevel")
         videoPlaying = true
-        VideoHelper.playRaw(vv, video) { videoPlaying = false; finish() }
+        VideoHelper.playRaw(pv, video) { videoPlaying = false; finish() }
     }
 
     override fun onPause() {
-        if (videoPlaying) VideoHelper.pause(findViewById<VideoView>(R.id.video))
+        if (videoPlaying) VideoHelper.pause(findViewById<PlayerView>(R.id.video))
         super.onPause()
     }
     override fun onResume() {
         super.onResume()
-        if (videoPlaying) VideoHelper.resume(findViewById<VideoView>(R.id.video))
+        if (videoPlaying) VideoHelper.resume(findViewById<PlayerView>(R.id.video))
     }
     override fun onDestroy() { audioPlayer?.release(); tts?.shutdown(); super.onDestroy() }
 

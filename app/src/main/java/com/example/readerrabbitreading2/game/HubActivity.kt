@@ -3,13 +3,14 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.ui.PlayerView
 import com.example.readerrabbitreading2.R
 import com.example.readerrabbitreading2.VideoHelper
 /** Original: MainMenu (mainmenu.smk) + LevelsSet / ScoreKeeper. */
 class HubActivity : AppCompatActivity() {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s); setContentView(R.layout.activity_hub)
-        VideoHelper.playRaw(findViewById<VideoView>(R.id.video), R.raw.mainmenu, loop = true)
+        VideoHelper.playRaw(findViewById<PlayerView>(R.id.video), R.raw.mainmenu, loop = true)
         fun open(code: String) = startActivity(Intent(this, PlayActivity::class.java).putExtra("CODE", code))
         findViewById<Button>(R.id.btn_wm).setOnClickListener { open("WM") }
         findViewById<Button>(R.id.btn_mp).setOnClickListener { open("MP") }
@@ -18,19 +19,19 @@ class HubActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_demos).setOnClickListener {
             startActivity(Intent(this, DemoActivity::class.java)) }
         findViewById<Button>(R.id.btn_exit).setOnClickListener {
-            VideoHelper.playRaw(findViewById<VideoView>(R.id.video), R.raw.mmexit) { finish() } }
+            VideoHelper.playRaw(findViewById<PlayerView>(R.id.video), R.raw.mmexit) { finish() } }
         val prefs = getSharedPreferences("score", MODE_PRIVATE)
         updateScore()
     }
     override fun onResume() {
         super.onResume()
         // Resume the looping menu video after returning from a game/demo.
-        VideoHelper.resume(findViewById<VideoView>(R.id.video))
+        VideoHelper.resume(findViewById<PlayerView>(R.id.video))
         updateScore()
     }
     override fun onPause() {
         // Stop menu video/audio while a game or demo is in front.
-        VideoHelper.pause(findViewById<VideoView>(R.id.video))
+        VideoHelper.pause(findViewById<PlayerView>(R.id.video))
         super.onPause()
     }
     private fun updateScore() {
