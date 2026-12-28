@@ -63,19 +63,18 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         level = loadLevel()
         findViewById<TextView>(R.id.title).text =
             "${gameName()} ($code) - Level $level"
-        // Poster frame from the game's original transition video as backdrop.
-        val posterRes = when (code) {
-            "WM" -> R.drawable.poster_wmtrans; "MP" -> R.drawable.poster_mptrans
-            "VP" -> R.drawable.poster_vptrans; else -> R.drawable.poster_adtrans
+        // Backdrop art: a frame from the game's own original demo movie.
+        val artRes = when (code) {
+            "WM" -> R.drawable.art_wm; "MP" -> R.drawable.art_mp
+            "VP" -> R.drawable.art_vp; else -> R.drawable.art_ad
         }
-        findViewById<ImageView>(R.id.poster).setImageResource(posterRes)
+        findViewById<ImageView>(R.id.poster).setImageResource(artRes)
         tts = TextToSpeech(this, this)
         val pv = findViewById<PlayerView>(R.id.video)
         videoPlaying = true
         VideoHelper.playRaw(pv, VideoHelper.raw("${code.lowercase()}trans")) {
-            videoDone = true; videoPlaying = false
-            pv.visibility = View.GONE
-            maybeStart()
+            videoPlaying = false
+            playDemo()
         }
     }
 
@@ -86,27 +85,44 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         ttsReady = true; maybeStart()
     }
 
-    private fun maybeStart() {
-        if (videoDone && ttsReady && !gameStarted) {
-            gameStarted = true
-            // Wait for the spoken instructions to finish before showing the
-            // first prompt, so prompt audio never overlaps the instructions.
-            speak("${gameName()}. ${instructions()}") {
-                if (code == "MP") startMemoryGame() else nextRound()
-            }
+    /** Original demo movie for this level: original narration + animation.
+     *  Replaces the synthetic TTS instructions. Falls back to starting the
+     *  game silently if the demo resource is unavailable. */
+    private fun playDemo() {
+        val pv = findViewById<PlayerView>(R.id.video)
+        val demoName = "${code.lowercase()}demo${level.coerceIn(1, 4)}"
+        val resId = runCatching { VideoHelper.raw(demoName) }.getOrDefault(0)
+        if (resId == 0) { demoDone = true; maybeStart(); return }
+        videoPlaying = true
+        VideoHelper.playRaw(pv, resId) {
+            videoPlaying = false
+            pv.visibility = View.GONE
+            demoDone = true
+            maybeStart()
         }
+    }
+
+    private fun maybeStart() {
+        if (demoDone && ttsReady && !gameStarted) {
+            gameStarted = true
+            // The demo movie already gave the original voice + instructions,
+            // so start the first round directly with the original speech.
+            if (code == "MP") startMemoryGame() else nextRound()
+        }
+    }
+
+    /** Card look for choice / memory buttons over the original artwork. */
+    private fun styleCard(b: Button) {
+        b.setBackgroundResource(R.drawable.choice_card)
+        b.setTextColor(android.graphics.Color.BLACK)
+        b.textSize = 24f
+        b.minHeight = (96 * resources.displayMetrics.density).toInt()
+        b.setPadding(16, 24, 16, 24)
     }
 
     private fun gameName() = when (code) {
         "AD" -> "Animal Days"; "VP" -> "Word Play"; "MP" -> "Match Patch"; else -> "WordMine"
     }
-    private fun instructions() = when (code) {
-        "AD" -> "Listen and tap the name you hear. Get five right to finish the level."
-        "VP" -> "Listen and tap the fish with the word you hear. Get five right to finish the level."
-        "MP" -> "Flip the cards and match the word pairs. Match them all to finish the level."
-        else -> "Listen and tap the word you hear. Get five right to finish the level."
-    }
-
     /** Play original recorded speech by DB id; fall back to TTS. */
     private fun speakAudio(prefix: String, id: Int, fallbackText: String) {
         val map = when (prefix) {
@@ -230,6 +246,7 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         options.forEach { (display, value) ->
             val b = Button(this).apply {
                 text = display.replaceFirstChar { it.uppercase() }
+                styleCard(this)
                 setOnClickListener {
                     if (busy) return@setOnClickListener
                     if (value == correctText) {
@@ -266,6 +283,7 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         cards.forEach { word ->
             val b = Button(this).apply {
                 text = "?"
+                styleCard(this)
                 setOnClickListener {
                     if (text != "?" || busy) return@setOnClickListener
                     busy = true
@@ -350,6 +368,6 @@ class PlayActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     override fun onDestroy() { audioPlayer?.release(); tts?.shutdown(); super.onDestroy() }
 
     private var ttsReady = false
-    private var videoDone = false
+    private var demoDone = false
     private var gameStarted = false
 }

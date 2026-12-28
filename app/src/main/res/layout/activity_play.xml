@@ -9,7 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="centerCrop"
-        android:alpha="0.35" />
+        android:alpha="0.55" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -55,11 +55,13 @@
             android:rowCount="2"
             android:useDefaultMargins="true" />
 
-        <androidx.media3.ui.PlayerView
-            android:id="@+id/video"
-            android:layout_width="match_parent"
-            android:layout_height="200dp"
-            app:use_controller="false"
-            app:resize_mode="fit" />
     </LinearLayout>
+
+    <!-- Full-screen intro videos (transition, then the level's original demo). -->
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/video"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:use_controller="false"
+        app:resize_mode="fit" />
 </FrameLayout>
