@@ -7,5 +7,6 @@
         <activity android:name=".game.HubActivity" android:exported="false" />
         <activity android:name=".game.DemoActivity" android:exported="false" />
         <activity android:name=".game.PlayActivity" android:exported="false" />
+        <activity android:name=".game.WmGameActivity" android:exported="false" />
     </application>
 </manifest>

@@ -11,7 +11,12 @@ class HubActivity : AppCompatActivity() {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s); setContentView(R.layout.activity_hub)
         VideoHelper.playRaw(findViewById<PlayerView>(R.id.video), R.raw.mainmenu, loop = true)
-        fun open(code: String) = startActivity(Intent(this, PlayActivity::class.java).putExtra("CODE", code))
+        fun open(code: String) {
+            // WordMine level 1 (drills) now has a dedicated faithful activity.
+            val lvl = getSharedPreferences("score", MODE_PRIVATE).getInt("level_$code", 1)
+            if (code == "WM" && lvl == 1) startActivity(Intent(this, WmGameActivity::class.java))
+            else startActivity(Intent(this, PlayActivity::class.java).putExtra("CODE", code))
+        }
         findViewById<Button>(R.id.btn_wm).setOnClickListener { open("WM") }
         findViewById<Button>(R.id.btn_mp).setOnClickListener { open("MP") }
         findViewById<Button>(R.id.btn_vp).setOnClickListener { open("VP") }
