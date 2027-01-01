@@ -17,11 +17,14 @@ import androidx.media3.ui.PlayerView
 import com.example.readerrabbitreading2.R
 
 /**
- * WordMine level 1 ("drills"), rebuilt to the original interaction:
- * audio-only prompt (the original never prints the prompt word), pick the
- * word's partner from 4 choices drawn from the entry's original WMDB pool,
- * partner spoken on a hit, a miss replays the prompt. Data: WMDB.RSC pairs
- * + original per-word WAVs via Rrr2Data.
+ * WordMine levels 1-4, rebuilt to the original interaction:
+ * audio-only prompt (the original never prints the prompt word), pick from
+ * 4 choices, the answer spoken on a hit, a miss replays the prompt.
+ *  L1 drills: speak word, find its partner (WMDB pool).
+ *  L2 phonics: speak assembled word (onset+ending), pick the ending.
+ *  L3 families: speak a family word, tap it.
+ *  L4 reverse drills: speak the partner, find the first word.
+ * Data: WMDB.RSC pairs/pools + original per-word WAVs via Rrr2Data.
  */
 class WmGameActivity : AppCompatActivity() {
     private lateinit var title: TextView
@@ -34,12 +37,20 @@ class WmGameActivity : AppCompatActivity() {
     private var mp: MediaPlayer? = null
     private val handler = Handler(Looper.getMainLooper())
 
-    private val entries = Rrr2Data.wmEntries.filter { it.level == 1 }
-    private var used = mutableSetOf<Int>()
+    private var level = 1
     private var correct = 0
-    private var promptId = -1
-    private var partnerId = -1
     private var locked = false
+    private var promptAudio: String? = null
+    private var correctKey = ""
+    private var revealText = ""
+    private val wmWordId: Map<String, Int> by lazy {
+        val m = LinkedHashMap<String, Int>()
+        for (e in Rrr2Data.wmEntries) {
+            m.putIfAbsent(e.promptWord, e.prompt); m.putIfAbsent(e.targetWord, e.target)
+            for ((id, w) in e.pool) m.putIfAbsent(w, id)
+        }
+        m
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -52,11 +63,7 @@ class WmGameActivity : AppCompatActivity() {
         videoView = findViewById(R.id.video)
         title.text = "WordMine"
         prompt.text = "🔊 Listen for the word!"
-
-        if (entries.isEmpty()) {
-            Toast.makeText(this, "No WordMine drills found", Toast.LENGTH_LONG).show()
-            finish(); return
-        }
+        level = getSharedPreferences("score", MODE_PRIVATE).getInt("level_WM", 1).coerceIn(1, 4)
         playVideo(R.raw.wmtrans, after = { playVideo(R.raw.wmdemo1, after = ::nextRound) })
         replayBtn.setOnClickListener { speakPrompt() }
     }
@@ -81,21 +88,52 @@ class WmGameActivity : AppCompatActivity() {
 
     private fun nextRound() {
         locked = false
-        val pool = entries.filter { it.idx !in used }
-        val pick = pool.ifEmpty { entries }.random()
-        used += pick.idx
-        promptId = pick.prompt; partnerId = pick.target
         prompt.text = "🔊 Listen!"
-        status.text = "Find the partner of the word you hear."
-        val distractors = pick.pool.filter { it.first != pick.target }.shuffled().take(3)
-        val choices = (distractors + (pick.target to pick.targetWord)).shuffled()
+        val choices: List<Pair<String, String>> = when (level) {
+            2 -> {
+                val (onset, endings) = Rrr2Data.phonics.entries.shuffled().first()
+                val pick = endings.shuffled().first()
+                promptAudio = Rrr2Data.wmAudio[pick.first]
+                correctKey = pick.second
+                revealText = onset + pick.second
+                status.text = "Pick the ending that makes the word you hear."
+                val distractors = endings.filter { it.second != pick.second }.shuffled().take(3)
+                (distractors + pick).shuffled().map { it.second to onset + it.second }
+            }
+            3 -> {
+                val (_, words) = Rrr2Data.families.entries.shuffled().first()
+                val pick = words.shuffled().first()
+                promptAudio = wmWordId[pick]?.let { Rrr2Data.wmAudio[it] }
+                correctKey = pick
+                revealText = pick
+                status.text = "Tap the word you hear."
+                val set = words.shuffled().take(3).toMutableSet()
+                set.add(pick)
+                set.shuffled().map { it to it }
+            }
+            else -> { // 1 and 4 (reverse)
+                val reverse = level >= 4
+                val pool = Rrr2Data.wmEntries.filter { it.level == level }.ifEmpty {
+                    Rrr2Data.wmEntries.filter { it.level == 1 }
+                }
+                if (pool.isEmpty()) { Toast.makeText(this, "No WordMine drills", Toast.LENGTH_LONG).show(); finish(); return }
+                val e = pool.shuffled().first()
+                val givenId = if (reverse) e.target else e.prompt
+                val wantWord = if (reverse) e.promptWord else e.targetWord
+                promptAudio = Rrr2Data.wmAudio[givenId]
+                correctKey = wantWord
+                revealText = if (reverse) "$wantWord — ${e.targetWord}" else "${e.promptWord} — $wantWord"
+                status.text = if (reverse) "Find the first word of the pair you hear."
+                              else "Find the partner of the word you hear."
+                val distractors = e.pool.filter { it.second != wantWord }.shuffled().take(3)
+                (distractors + (0 to wantWord)).shuffled().map { it.second to it.second }
+            }
+        }
         grid.removeAllViews()
-        choices.forEach { (cid, word) ->
+        choices.forEach { (key, label) ->
             val b = Button(this).apply {
-                text = word
-                isAllCaps = false
-                textSize = 24f
-                setOnClickListener { onChoice(cid, this) }
+                text = label; isAllCaps = false; textSize = 24f
+                setOnClickListener { onChoice(key, this) }
             }
             grid.addView(b)
         }
@@ -104,18 +142,13 @@ class WmGameActivity : AppCompatActivity() {
         speakPrompt()
     }
 
-    private fun wordFor(id: Int): String =
-        entries.firstOrNull { it.prompt == id }?.promptWord
-            ?: entries.firstOrNull { it.target == id }?.targetWord ?: "#$id"
-
-    private fun onChoice(cid: Int, btn: Button) {
+    private fun onChoice(key: String, btn: Button) {
         if (locked) return
-        if (cid == partnerId) {
+        if (key == correctKey) {
             locked = true
             playSfx(R.raw.sfx_correct)
-            status.text = "Yes! ${wordFor(promptId)} — ${wordFor(partnerId)}!"
-            speakRaw(Rrr2Data.wmAudio[promptId])
-            handler.postDelayed({ speakRaw(Rrr2Data.wmAudio[partnerId]) }, 900)
+            status.text = "Yes! $revealText"
+            speakRaw(promptAudio)
             correct++
             if (correct >= 5) {
                 handler.postDelayed({ playVideo(R.raw.lvltr1) { finish() } }, 1600)
@@ -131,9 +164,7 @@ class WmGameActivity : AppCompatActivity() {
         }
     }
 
-    private fun speakPrompt() {
-        if (promptId >= 0) speakRaw(Rrr2Data.wmAudio[promptId])
-    }
+    private fun speakPrompt() { speakRaw(promptAudio) }
 
     private fun speakRaw(name: String?) {
         if (name.isNullOrEmpty()) return
