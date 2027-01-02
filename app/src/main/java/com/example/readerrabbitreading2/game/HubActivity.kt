@@ -15,6 +15,9 @@ class HubActivity : AppCompatActivity() {
             // WordMine level 1 (drills) now has a dedicated faithful activity.
             val lvl = getSharedPreferences("score", MODE_PRIVATE).getInt("level_$code", 1)
             if (code == "WM") startActivity(Intent(this, WmGameActivity::class.java))
+            else if (code == "VP") startActivity(Intent(this, VpGameActivity::class.java))
+            else if (code == "AD") startActivity(Intent(this, AdGameActivity::class.java))
+            else if (code == "MP") startActivity(Intent(this, MpGameActivity::class.java))
             else startActivity(Intent(this, PlayActivity::class.java).putExtra("CODE", code))
         }
         findViewById<Button>(R.id.btn_wm).setOnClickListener { open("WM") }
